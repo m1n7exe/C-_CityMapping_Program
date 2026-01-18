@@ -8,8 +8,6 @@
 
 using namespace std;
 
-
-
 struct Config {
     int gridX_start = 0, gridX_end = 0;
     int gridY_start = 0, gridY_end = 0;
@@ -27,54 +25,73 @@ struct City {
 
 };
 
+//function prototype
+void displayCityMap(const Config& cfg,
+                    const vector<vector<int>>& cityGrid);
 
-Config readConfig(const std::string& filename) {
+void displayCityMap(const Config& cfg);
+void displayMenu();
+
+
+Config readConfig(const std::string& filename)
+{
     Config cfg;
     std::ifstream infile(filename);
     std::string line;
 
-    while (std::getline(infile, line)) {
+    while (std::getline(infile, line))
+    {
         // skip comments and empty lines
         if (line.empty() || line.find("//") == 0)
             continue;
 
-        // find '='
+        // trim whitespace
+        line.erase(0, line.find_first_not_of(" \t"));
+        line.erase(line.find_last_not_of(" \t") + 1);
+
         size_t eqPos = line.find('=');
-        if (eqPos == std::string::npos)
-            continue;
 
-        std::string key = line.substr(0, eqPos);
-        std::string value = line.substr(eqPos + 1);
+        // ---------- CASE 1: key=value ----------
+        if (eqPos != std::string::npos)
+        {
+            string key   = line.substr(0, eqPos);
+            string value = line.substr(eqPos + 1);
 
-        // remove possible spaces
-        key.erase(0, key.find_first_not_of(" \t"));
-        key.erase(key.find_last_not_of(" \t") + 1);
-        value.erase(0, value.find_first_not_of(" \t"));
-        value.erase(value.find_last_not_of(" \t") + 1);
+            key.erase(0, key.find_first_not_of(" \t"));
+            key.erase(key.find_last_not_of(" \t") + 1);
+            value.erase(0, value.find_first_not_of(" \t"));
+            value.erase(value.find_last_not_of(" \t") + 1);
 
-        if (key == "GridX_IdxRange") {
-            size_t dash = value.find('-');
-            cfg.gridX_start = std::stoi(value.substr(0, dash));
-            cfg.gridX_end = std::stoi(value.substr(dash + 1));
-        } else if (key == "GridY_IdxRange") {
-            size_t dash = value.find('-');
-            cfg.gridY_start = std::stoi(value.substr(0, dash));
-            cfg.gridY_end = std::stoi(value.substr(dash + 1));
-        } else if (key == "citylocation.txt") {
-            cfg.cityFile = value;
-        } else if (key == "cloudcover.txt") {
-            cfg.cloudFile = value;
-        } else if (key == "pressure.txt") {
-            cfg.pressureFile = value;
+            if (key == "GridX_IdxRange") {
+                size_t dash = value.find('-');
+                cfg.gridX_start = stoi(value.substr(0, dash));
+                cfg.gridX_end   = stoi(value.substr(dash + 1));
+            }
+            else if (key == "GridY_IdxRange") {
+                size_t dash = value.find('-');
+                cfg.gridY_start = stoi(value.substr(0, dash));
+                cfg.gridY_end   = stoi(value.substr(dash + 1));
+            }
+        }
+        // ---------- CASE 2: bare filenames ----------
+        else
+        {
+            if (line == "citylocation.txt")
+                cfg.cityFile = line;
+            else if (line == "cloudcover.txt")
+                cfg.cloudFile = line;
+            else if (line == "pressure.txt")
+                cfg.pressureFile = line;
         }
     }
-
     return cfg;
 }
 
 
 
-void displayCityMap(const Config& cfg)
+
+void displayCityMap(const Config& cfg,
+                    const vector<vector<int>>& cityGrid)
 {
     int dataWidth  = cfg.gridX_end - cfg.gridX_start + 1;
     int dataHeight = cfg.gridY_end - cfg.gridY_start + 1;
@@ -104,7 +121,22 @@ void displayCityMap(const Config& cfg)
                 y == 0 || y == height - 1)
                 cout << setw(3) << "#";
             else
-                cout << setw(3) << " ";
+		{
+			int gridX = x - 1;   // remove left border
+			int gridY = y - 1;   // remove bottom border
+
+			if (gridY >= 0 && gridY < cityGrid.size() &&
+				gridX >= 0 && gridX < cityGrid[0].size() &&
+				cityGrid[gridY][gridX] != 0)
+			{
+				cout << setw(3) << cityGrid[gridY][gridX];
+			}
+			else
+			{
+				cout << setw(3) << " ";
+			}
+		}
+
         }
         cout << endl;
     }
@@ -116,6 +148,36 @@ void displayCityMap(const Config& cfg)
     cout << endl;
 }
 
+
+
+void loadCityData(const Config& cfg,
+                  vector<vector<int>>& cityGrid)
+{
+    int dataWidth  = cfg.gridX_end - cfg.gridX_start + 1;
+    int dataHeight = cfg.gridY_end - cfg.gridY_start + 1;
+    cityGrid.assign(dataHeight, vector<int>(dataWidth, 0));
+
+    ifstream cityFile(cfg.cityFile);
+    string line;
+
+    while (getline(cityFile, line)) {
+        int x, y, value;
+        char ch;
+        string name;
+
+        stringstream ss(line);
+        ss >> ch >> x >> ch >> y >> ch >> ch >> value >> ch;
+        getline(ss, name);
+
+        int gridX = x - cfg.gridX_start;
+        int gridY = y - cfg.gridY_start;
+
+        if (gridY >= 0 && gridY < cityGrid.size() &&
+            gridX >= 0 && gridX < cityGrid[0].size()) {
+            cityGrid[gridY][gridX] = value;
+        }
+    }
+}
 
 void displayMenu() {
     cout << "\n========== Weather System ==========\n";
@@ -136,6 +198,8 @@ int main() {
 
 	int choice;
 	Config cfg;
+	vector<vector<int>> cityGrid;
+
 
     do {
     displayMenu();
@@ -144,6 +208,9 @@ int main() {
             case 1:
                 cout << "Reading config...\n";
                 cfg = readConfig("config.txt");
+                loadCityData(cfg, cityGrid);
+               
+
 				//configLoaded = true;
 				//feature that might be helpful to check if the config is loaded, ignore for 				now
 
@@ -159,7 +226,7 @@ int main() {
                 cout << "Displaying city map...\n";
                 // displayCityMap();
                 cout << "Displaying city map...\n";
-    	        displayCityMap(cfg);
+    	        displayCityMap(cfg, cityGrid);
                 break;
 
             case 3:
