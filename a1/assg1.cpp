@@ -28,8 +28,20 @@ struct City {
 //function prototype
 void displayCityMap(const Config& cfg,
                     const vector<vector<int>>& cityGrid);
+                    
+void displayCityMap(const Config& cfg,
+                    const vector<vector<char>>& grid);
+                    
+ 
+
 
 void displayCityMap(const Config& cfg);
+
+void loadCloudLMH(const Config& cfg,
+                  vector<vector<char>>& cloudIndexGrid);
+
+
+
 void displayMenu();
 
 
@@ -147,6 +159,48 @@ void displayCityMap(const Config& cfg,
         cout << setw(3) << x;
     cout << endl;
 }
+void displayCityMap(const Config& cfg,
+                    const vector<vector<char>>& grid)
+{
+    int dataWidth  = cfg.gridX_end - cfg.gridX_start + 1;
+    int dataHeight = cfg.gridY_end - cfg.gridY_start + 1;
+
+    int width  = dataWidth + 2;
+    int height = dataHeight + 2;
+
+    for (int y = height - 1; y >= 0; y--)
+    {
+        if (y == height - 1 || y == 0)
+            cout << "    ";
+        else
+            cout << setw(3) << (cfg.gridY_start + y - 1) << " ";
+
+        for (int x = 0; x < width; x++)
+        {
+            if (x == 0 || x == width - 1 ||
+                y == 0 || y == height - 1)
+            {
+                cout << setw(3) << "#";
+            }
+            else
+            {
+                int gx = x - 1;
+                int gy = y - 1;
+
+                if (gy < grid.size() && gx < grid[0].size())
+                    cout << setw(3) << grid[gy][gx];
+                else
+                    cout << setw(3) << " ";
+            }
+        }
+        cout << endl;
+    }
+
+    cout << "       ";
+    for (int x = cfg.gridX_start; x <= cfg.gridX_end; x++)
+        cout << setw(3) << x;
+    cout << endl;
+}
 
 
 
@@ -177,7 +231,156 @@ void loadCityData(const Config& cfg,
             cityGrid[gridY][gridX] = value;
         }
     }
+}void loadCloudData(const Config& cfg,
+                   vector<vector<int>>& cloudGrid)
+{
+    int width  = cfg.gridX_end - cfg.gridX_start + 1;
+    int height = cfg.gridY_end - cfg.gridY_start + 1;
+
+    cloudGrid.assign(height, vector<int>(width, 0));
+
+    ifstream infile(cfg.cloudFile);
+    string line;
+
+    while (getline(infile, line))
+    {
+        int x, y, value;
+        char ch;
+
+        // [x, y]-value
+        stringstream ss(line);
+        ss >> ch >> x >> ch >> y >> ch >> ch >> value;
+
+        int cloudIndex = value / 10;
+        if (cloudIndex > 9) cloudIndex = 9;
+
+        int gridX = x - cfg.gridX_start;
+        int gridY = y - cfg.gridY_start;
+
+        if (gridY >= 0 && gridY < height &&
+            gridX >= 0 && gridX < width)
+        {
+            cloudGrid[gridY][gridX] = cloudIndex;
+        }
+    }
 }
+
+void loadCloudLMH(const Config& cfg,
+                  vector<vector<char>>& cloudIndexGrid)
+{
+    int width  = cfg.gridX_end - cfg.gridX_start + 1;
+    int height = cfg.gridY_end - cfg.gridY_start + 1;
+
+    // Initialize grid with blank spaces
+    cloudIndexGrid.assign(height, vector<char>(width, ' '));
+
+    ifstream file(cfg.cloudFile);
+    string line;
+
+    while (getline(file, line))
+    {
+        int x, y, value;
+        char ch;
+
+        // Format: [x, y]-value
+        stringstream ss(line);
+        ss >> ch >> x >> ch >> y >> ch >> ch >> value;
+
+        int gridX = x - cfg.gridX_start;
+        int gridY = y - cfg.gridY_start;
+
+        if (gridX < 0 || gridX >= width ||
+            gridY < 0 || gridY >= height)
+            continue;
+
+        // Convert value to L / M / H
+        char symbol;
+        if (value < 35)
+            symbol = 'L';
+        else if (value < 65)
+            symbol = 'M';
+        else
+            symbol = 'H';
+
+        cloudIndexGrid[gridY][gridX] = symbol;
+    }
+}
+
+void loadPressureData(const Config& cfg,
+                      vector<vector<int>>& pressureGrid)
+{
+    int width  = cfg.gridX_end - cfg.gridX_start + 1;
+    int height = cfg.gridY_end - cfg.gridY_start + 1;
+
+    pressureGrid.assign(height, vector<int>(width, 0));
+
+    ifstream infile(cfg.pressureFile);
+    string line;
+
+    while (getline(infile, line))
+    {
+        int x, y, value;
+        char ch;
+
+        // Format: [x, y]-value
+        stringstream ss(line);
+        ss >> ch >> x >> ch >> y >> ch >> ch >> value;
+
+        int pressureIndex = value / 10;
+        if (pressureIndex > 9) pressureIndex = 9;
+
+        int gridX = x - cfg.gridX_start;
+        int gridY = y - cfg.gridY_start;
+
+        if (gridY >= 0 && gridY < height &&
+            gridX >= 0 && gridX < width)
+        {
+            pressureGrid[gridY][gridX] = pressureIndex;
+        }
+    }
+}
+
+void loadPressureLMH(const Config& cfg,
+                     vector<vector<char>>& pressureLMHGrid)
+{
+    int width  = cfg.gridX_end - cfg.gridX_start + 1;
+    int height = cfg.gridY_end - cfg.gridY_start + 1;
+
+    // Initialize grid with blank spaces
+    pressureLMHGrid.assign(height, vector<char>(width, ' '));
+
+    ifstream file(cfg.pressureFile);   // ⭐ use pressure file
+    string line;
+
+    while (getline(file, line))
+    {
+        int x, y, value;
+        char ch;
+
+        // Format: [x, y]-value
+        stringstream ss(line);
+        ss >> ch >> x >> ch >> y >> ch >> ch >> value;
+
+        int gridX = x - cfg.gridX_start;
+        int gridY = y - cfg.gridY_start;
+
+        if (gridX < 0 || gridX >= width ||
+            gridY < 0 || gridY >= height)
+            continue;
+
+        // Convert pressure value to L / M / H
+        char symbol;
+        if (value < 35)
+            symbol = 'L';
+        else if (value < 65)
+            symbol = 'M';
+        else
+            symbol = 'H';
+
+        pressureLMHGrid[gridY][gridX] = symbol;
+    }
+}
+
 
 void displayMenu() {
     cout << "\n========== Weather System ==========\n";
@@ -199,6 +402,14 @@ int main() {
 	int choice;
 	Config cfg;
 	vector<vector<int>> cityGrid;
+	vector<vector<int>> cloudIndexGrid;
+	vector<vector<char>> cloudGridLMH;
+	vector<vector<int>> pressureIndexGrid;
+	vector<vector<char>> pressureLMHGrid;
+
+
+
+
 
 
     do {
@@ -209,6 +420,12 @@ int main() {
                 cout << "Reading config...\n";
                 cfg = readConfig("config.txt");
                 loadCityData(cfg, cityGrid);
+                loadCloudData(cfg, cloudIndexGrid);
+                loadCloudLMH(cfg, cloudGridLMH);
+                loadPressureData(cfg, pressureIndexGrid);
+                loadPressureLMH(cfg, pressureLMHGrid);
+
+
                
 
 				//configLoaded = true;
@@ -232,18 +449,26 @@ int main() {
             case 3:
                 cout << "Displaying cloud coverage map (cloudiness index) \n";
                 // displayCloudCoverage();
+                displayCityMap(cfg, cloudIndexGrid);
+
                 break;
                 
             case 4:
             	cout << "Display cloud coverage map (LMH Symbols) \n ";
+            	displayCityMap(cfg, cloudGridLMH);
+
             	break;
+            	
             
             case 5:
             	cout << "Display Atmospheric pressure map (pressure index) \n";
+            	displayCityMap(cfg, pressureIndexGrid);
             	break;
             	
             case 6:
             	cout << "Display atmospheric pressure map (LMH symbols) \n ";
+            	displayCityMap(cfg, pressureLMHGrid);
+
             	break;
             	
             case 7:
