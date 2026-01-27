@@ -136,6 +136,18 @@ string colorForValue(int v)
     else return "\033[31m";            // Red (very high)
 }
 
+string promptSaveFilename()
+{
+    const char* input = tinyfd_inputBox(
+        "Save Forecast",
+        "Enter filename to save (e.g. forecast.txt):",
+        "7day_forecast_report.txt"
+    );
+    if (!input) return "";
+    return string(input);
+}
+
+// helper function ends here
 
 
 
@@ -305,6 +317,44 @@ void displayCityMap(const Config& cfg,
         cout << setw(3) << x;
     cout << endl;
 }
+
+void displayCityMap(const Config& cfg,
+                    const vector<vector<int>>& grid,
+                    ostream& out)
+{
+    int dataWidth  = cfg.gridX_end - cfg.gridX_start + 1;
+    int dataHeight = cfg.gridY_end - cfg.gridY_start + 1;
+    int width  = dataWidth + 2;
+    int height = dataHeight + 2;
+
+    for (int y = height - 1; y >= 0; y--)
+    {
+        if (y == height - 1 || y == 0)
+            out << "    ";
+        else
+            out << setw(3) << (cfg.gridY_start + y - 1) << " ";
+
+        for (int x = 0; x < width; x++)
+        {
+            if (x == 0 || x == width - 1 ||
+                y == 0 || y == height - 1)
+                out << setw(3) << "#";
+            else
+            {
+                int gx = x - 1;
+                int gy = y - 1;
+                out << setw(3) << grid[gy][gx];
+            }
+        }
+        out << "\n";
+    }
+
+    out << "       ";
+    for (int x = cfg.gridX_start; x <= cfg.gridX_end; x++)
+        out << setw(3) << x;
+    out << "\n";
+}
+
 
 void displayNumericMap(const Config& cfg,
                        const vector<vector<int>>& grid)
@@ -690,9 +740,10 @@ void displayMenu() {
     cout << "4) 	Display cloud coverage map (LMH symbols)\n";
     cout << "5) 	Display atmospheric pressure map (pressure index)\n";
     cout << "6) 	Display atmospheric pressure map (LMH symbols)\n";
-    cout << "7) 	Show weather forecast summary report\n";
-    cout << "8) 	Predict Weather\n";
-    cout << "9) 	Save \n";
+    cout << "7) 	Show Weather Forecast Summary Report\n";
+    cout << "8) 	Predict Weather Forecast for the next 7 Days\n";
+    cout << "9) 	Save Full 7 Day Weather Prediction Report\n";
+    cout << "10)	Quit\n";
     cout << "====================================\n";
     cout << "Enter your choice: ";
 }
@@ -783,7 +834,8 @@ void predictNDays(int days,
         
     }
 }
-
+/*
+// without os stream
 
 void predictNDaysInstant(int days,
                          vector<vector<int>> cloudRaw,
@@ -807,6 +859,36 @@ void predictNDaysInstant(int days,
             cout << "City ID " << cityID << "\n";
             cout << "  ACC: " << fixed << setprecision(2) << acc << "\n";
             cout << "  AP : " << fixed << setprecision(2) << ap << "\n";
+        }
+    }
+}
+
+*/
+void predictNDaysInstant(int days,
+                         vector<vector<int>> cloudRaw,
+                         vector<vector<int>> pressureRaw,
+                         const vector<vector<int>>& cityGrid,
+                         const Config& cfg,
+                         ostream& out)
+{
+    for(int d = 1; d <= days; d++)
+    {
+        simulateStep(cloudRaw, pressureRaw);
+
+        out << "\n=== Day " << d << " Forecast (Cloud Index Map) ===\n";
+        auto cloudIdx = rawToIndex(cloudRaw);
+        displayCityMap(cfg, cloudIdx, out);
+
+        out << "\n--- City Weather Summary ---\n";
+        for (int cityID = 1; cityID <= 3; cityID++)
+        {
+            double acc = calculateACC(cityID, cityGrid, cloudRaw);
+            double ap  = calculateAP(cityID, cityGrid, pressureRaw);
+
+            out << "City ID " << cityID << "\n";
+            out << fixed << setprecision(2);
+            out << "  ACC: " << acc << "\n";
+            out << "  AP : " << ap << "\n";
         }
     }
 }
@@ -948,10 +1030,35 @@ int main() {
 				cin.get();
 
             	cout << "\nShowing full 7-day forecast summary:\n";
-				predictNDaysInstant(7, cloudRawGrid, pressureRawGrid, cityGrid, cfg);
+				//predictNDaysInstant(7, cloudRawGrid, pressureRawGrid, cityGrid, cfg);
+				predictNDaysInstant(7, cloudRawGrid, pressureRawGrid, cityGrid, cfg, cout);
+
             	break;	
             case 9:
-            	cout << "Quit  \n";
+            	{
+				    string filename = promptSaveFilename();
+					if (filename.empty()) {
+						cout << "Save cancelled.\n";
+						break;
+					}
+
+					ofstream fout(filename);
+					if (!fout)
+					{
+						cout << "Error: Could not create file.\n";
+						break;
+					}
+
+					fout << "===============================\n";
+					fout << "  7-Day Weather Forecast Report\n";
+					fout << "===============================\n";
+
+					predictNDaysInstant(7, cloudRawGrid, pressureRawGrid, cityGrid, cfg, fout);
+
+					fout.close();
+					cout << "Forecast saved to " << filename << "\n";
+					
+			}
             	break;
 
             default:
